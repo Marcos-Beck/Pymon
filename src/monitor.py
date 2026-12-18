@@ -122,28 +122,32 @@ def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
 
 # SELECAO DO ARQUIVO
 
-def listar_arquivos(raiz):
+def listar_arquivos(raiz, padroes=None, excecoes=None):
     '''
     Lista todos os arquivos .py na raiz e subpastas, ignorando pastas e arquivos especificados.
     '''
     arquivos = []
+    padroes = padroes or []
+    excecoes = excecoes or []
 
     for pasta, subpastas, nomes in os.walk(raiz):
 
         # evita entrar em pastas ignoradas
         subpastas[:] = [
             nome for nome in subpastas
-            if nome.lower() not in PASTAS_IGNORADAS
+            if not caminho_ignorado(Path(pasta) / nome, raiz, padroes, excecoes)
         ]
 
         for nome in nomes:
 
             if nome.lower().endswith('.py'):
-                arquivos.append(Path(pasta) / nome)
+                caminho_arquivo = Path(pasta) / nome
+                if not caminho_ignorado(caminho_arquivo, raiz, padroes, excecoes):
+                    arquivos.append(caminho_arquivo)
 
     return sorted(arquivos)
 
-def selecionar_arquivo(raiz, informado=None):
+def selecionar_arquivo(raiz, informado=None, padroes=None, excecoes=None):
     '''
     Seleciona o arquivo .py a ser executado.
     '''
@@ -160,7 +164,7 @@ def selecionar_arquivo(raiz, informado=None):
 
     else:
 
-        arquivos = listar_arquivos(raiz)
+        arquivos = listar_arquivos(raiz, padroes=padroes, excecoes=excecoes)
 
         if not arquivos:
             raise FileNotFoundError(
@@ -475,7 +479,9 @@ def main():
 
         arquivo = selecionar_arquivo(
             raiz, 
-            args.arquivo
+            args.arquivo,
+            padroes=args.ignore,
+            excecoes=args.unignore,
         )
 
     except (FileNotFoundError, ValueError) as erro:
