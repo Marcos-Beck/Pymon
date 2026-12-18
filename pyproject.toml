@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "python-monitor"
+version = "0.1.0"
+description = "Monitor de arquivos Python com reinicialização automática."
+readme = "Readme.md"
+requires-python = ">=3.10"
+dependencies = [
+    "watchdog",
+    "colorama",
+]
+
+[project.scripts]
+pymon = "pymon.monitor:main"
+
+[tool.setuptools]
+package-dir = {"pymon" = "src"}
+packages = ["pymon", "pymon.modules"]
