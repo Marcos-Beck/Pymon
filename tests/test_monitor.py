@@ -1,0 +1,128 @@
+import os
+import shutil
+import subprocess
+import sys
+import sysconfig
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from pymon import monitor
+
+
+class TestMonitor(unittest.TestCase):
+    def test_encontrar_raiz_projeto_por_marcador(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            (raiz / 'pyproject.toml').write_text('', encoding='utf-8')
+            subpasta = raiz / 'src' / 'modulo'
+            subpasta.mkdir(parents=True)
+
+            self.assertEqual(monitor.encontrar_raiz_projeto(subpasta), raiz)
+
+    def test_encontrar_raiz_projeto_fallback_sem_marcador(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp).resolve() / 'avulsa'
+            pasta.mkdir()
+            # Garante que nao suba para marcadores fora da pasta temporaria se houver
+            with patch.object(monitor, 'MARCADORES_RAIZ', ('__marcador_inexistente__',)):
+                self.assertEqual(monitor.encontrar_raiz_projeto(pasta), pasta)
+
+    def test_listar_arquivos_todo_projeto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            (raiz / 'app.py').write_text('', encoding='utf-8')
+            (raiz / 'src').mkdir()
+            (raiz / 'src' / 'core.py').write_text('', encoding='utf-8')
+            (raiz / 'tests').mkdir()
+            (raiz / 'tests' / 'test_app.py').write_text('', encoding='utf-8')
+            (raiz / '__pycache__').mkdir()
+            (raiz / '__pycache__' / 'cached.py').write_text('', encoding='utf-8')
+
+            encontrados = monitor.listar_arquivos(raiz)
+            relativos = [p.relative_to(raiz).as_posix() for p in encontrados]
+
+            self.assertEqual(relativos, ['app.py', 'src/core.py', 'tests/test_app.py'])
+
+    def test_caminho_ignorado_e_unignore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            arquivo_test = raiz / 'tests' / 'helper.py'
+            arquivo_venv = raiz / '.venv' / 'lib.py'
+
+            self.assertTrue(monitor.caminho_ignorado(arquivo_test, raiz, ['tests']))
+            self.assertFalse(
+                monitor.caminho_ignorado(arquivo_test, raiz, ['tests'], ['tests'])
+            )
+            self.assertTrue(monitor.caminho_ignorado(arquivo_venv, raiz, []))
+            self.assertFalse(
+                monitor.caminho_ignorado(arquivo_venv, raiz, [], ['lib.py'])
+            )
+
+    def test_reload_handler_respeita_unignore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            alvo = raiz / 'main.py'
+            auxiliar = raiz / 'auxiliar.py'
+            alvo.write_text('', encoding='utf-8')
+            auxiliar.write_text('', encoding='utf-8')
+
+            handler = monitor.ReloadHandler(
+                raiz=raiz,
+                padroes=['*.py'],
+                excessoes=['auxiliar.py'],
+                arquivo=alvo,
+                debounce=0.2,
+            )
+
+            evento = MagicMock()
+            evento.is_directory = False
+            evento.src_path = str(auxiliar)
+            del evento.dest_path
+
+            with patch.object(monitor, 'agendar_reinicio') as mock_agendar:
+                handler.verificar_evento(evento)
+                mock_agendar.assert_called_once_with(alvo, raiz, 0.2)
+
+    def test_selecionar_arquivo_erro_sem_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            with self.assertRaises(FileNotFoundError) as ctx:
+                monitor.selecionar_arquivo(raiz, 'inexistente.py')
+            self.assertIn('Arquivo não encontrado', str(ctx.exception))
+            self.assertNotIn('None', str(ctx.exception))
+
+    def test_pymon_executavel_de_qualquer_pasta(self):
+        executavel = shutil.which('pymon')
+        if not executavel:
+            scripts_dir = Path(sysconfig.get_path('scripts'))
+            nome = 'pymon.exe' if os.name == 'nt' else 'pymon'
+            candidato = scripts_dir / nome
+            self.assertTrue(candidato.exists(), f'Executável não encontrado em {candidato}')
+            executavel = str(candidato)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            res_cli = subprocess.run(
+                [executavel, '--help'],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_cli.returncode, 0)
+            self.assertIn('usage: pymon', res_cli.stdout)
+
+            res_mod = subprocess.run(
+                [sys.executable, '-m', 'pymon.monitor', '--help'],
+                cwd=tmp,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_mod.returncode, 0)
+            self.assertIn('usage: pymon', res_mod.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
