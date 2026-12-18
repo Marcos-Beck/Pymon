@@ -10,7 +10,10 @@ from pathlib import Path
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 
-from modules import terminal
+try:
+    from .modules import terminal
+except ImportError:
+    from modules import terminal
 
 # configuracoes
 
@@ -24,6 +27,14 @@ PASTAS_IGNORADAS = {
     'dist',
     '.pytest_cache'
 }
+
+MARCADORES_RAIZ = (
+    '.git',
+    'pyproject.toml',
+    'setup.py',
+    'setup.cfg',
+    'requirements.txt',
+)
 
 processo = None # armazenar o processo do py que esta rodando
 
@@ -43,6 +54,22 @@ def limpar_terminal():
     '''
     os.system('cls' if os.name == 'nt' else 'clear') # funciona no win, linux e mac :D
 
+def encontrar_raiz_projeto(inicio=None):
+    '''
+    Procura a raiz do projeto subindo na árvore de diretórios a partir de `inicio`
+    (ou do diretório atual). Se não encontrar marcadores, retorna `inicio`.
+    '''
+    atual = Path(inicio).resolve() if inicio else Path.cwd().resolve()
+
+    if atual.is_file():
+        atual = atual.parent
+
+    for pasta in (atual, *atual.parents):
+        if any((pasta / marcador).exists() for marcador in MARCADORES_RAIZ):
+            return pasta
+
+    return atual
+
 def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
     '''
     Verifica se o caminho deve ser ignorado.
@@ -55,45 +82,40 @@ def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
     except ValueError:
         relativo = caminho.resolve().as_posix()
 
-    partes = Path(relativo).parts
-    nome = caminho.name.lower()
-    relativo = relativo.lower()
+    partes = relativo.lower().split('/')
 
-    # 1 verifica excecoes (tem prioridade sobre regras de ignorar)
+    # verifica excecoes (tem prioridade sobre regras de ignorar)
     for padrao in excecoes:
 
         padrao = padrao.lower()
 
-        if (
-            fnmatch.fnmatch(relativo, padrao)
-            or fnmatch.fnmatch(nome, padrao)
-            or any(
-                fnmatch.fnmatch(parte.lower(), padrao)
-                for parte in partes
-            )
+        if fnmatch.fnmatch(relativo.lower(), padrao):
+            return False
+
+        if any(
+            fnmatch.fnmatch(parte.lower(), padrao)
+            for parte in partes
         ):
             return False
 
-    # 2 ignora pastas padrao
+    # ignora pastas padrao
     if any(
-        parte.lower() in PASTAS_IGNORADAS
-        for parte in partes
+        parte in PASTAS_IGNORADAS for parte in partes
     ):
         return True
 
-    # 3 verifica padroes adc de ignorar
+    # verifica padroes adc de ignorar
     for padrao in padroes:
 
         padrao = padrao.lower()
 
-        if (
-            fnmatch.fnmatch(relativo, padrao)
-            or fnmatch.fnmatch(nome, padrao)
-            or any(
-                fnmatch.fnmatch(parte.lower(), padrao)
-                for parte in partes
-            )
-        ):
+        if fnmatch.fnmatch(caminho.name.lower(), padrao):
+            return True
+
+        if fnmatch.fnmatch(relativo.lower(), padrao):
+            return True
+
+        if any(fnmatch.fnmatch(parte, padrao) for parte in partes):
             return True
 
     return False
@@ -131,9 +153,10 @@ def selecionar_arquivo(raiz, informado=None):
         arquivo = Path(informado)
 
         if not arquivo.is_absolute():
-            arquivo = raiz / arquivo
-
-        arquivo = arquivo.resolve()
+            candidato_cwd = (Path.cwd() / arquivo).resolve()
+            arquivo = candidato_cwd if candidato_cwd.exists() else (raiz / arquivo).resolve()
+        else:
+            arquivo = arquivo.resolve()
 
     else:
 
@@ -141,8 +164,8 @@ def selecionar_arquivo(raiz, informado=None):
 
         if not arquivos:
             raise FileNotFoundError(
-                terminal.erro('Nenhum arquivo .py encontrado na raiz e subpastas.')
-                )
+                'Nenhum arquivo .py encontrado na raiz e subpastas.'
+            )
         terminal.etapa('Arquivos disponíveis:')
 
         for indice, arquivo in enumerate(arquivos, start=1):
@@ -183,12 +206,12 @@ def selecionar_arquivo(raiz, informado=None):
 
     if not arquivo.exists():
         raise FileNotFoundError(
-            terminal.erro(f'Arquivo não encontrado: {arquivo}')
+            f'Arquivo não encontrado: {arquivo}'
         )
 
     if arquivo.suffix.lower() != '.py':
         raise ValueError(
-            terminal.erro(f'Arquivo selecionado não é um arquivo .py: {arquivo}')
+            f'Arquivo selecionado não é um arquivo .py: {arquivo}'
         )
     return arquivo
 
@@ -233,7 +256,12 @@ def executar(arquivo,raiz):
         parar_processo()  # encerra o processo anterior
         limpar_terminal()  # limpa o terminal antes de iniciar o novo processo
         
-        terminal.info(f'ARQUIVO SELECIONADO: {arquivo.name}')
+        try:
+            nome_exibicao = arquivo.relative_to(raiz)
+        except ValueError:
+            nome_exibicao = arquivo.name
+
+        terminal.info(f'ARQUIVO SELECIONADO: {nome_exibicao}')
         terminal.info(f'DIRETORIO DO PROJETO: {raiz}')
         terminal.info(f'MONITORAMENTO ATIVO')
 
@@ -343,9 +371,6 @@ class ReloadHandler(FileSystemEventHandler):
             if caminho.suffix.lower() != '.py':
                 continue  # ignora arquivos que nao sao .py
 
-            if caminho in self.excessoes:
-                continue  # ignora arquivos que estao na lista de excessoes
-
             if caminho_ignorado(
                 caminho,
                 self.raiz,
@@ -381,15 +406,16 @@ def main():
     Funcao principal do script.
     '''
     parser = argparse.ArgumentParser(
-        prog='monitor',
+        prog='pymon',
         description='Reinicia automaticamente um arquivo .py quando ele ou seus modulos forem alterados.',
         epilog=(
             'Exemplos de uso:\n'
-            '  py monitor.py\n'
-            '  py monitor.py teste.py\n'
-            '  py monitor.py teste.py --ignore *.txt\n'
-            '  py monitor.py teste.py --watch src\n'
-            '  py monitor.py teste.py --debounce 1.0'
+            '  pymon\n'
+            '  pymon teste.py\n'
+            '  pymon teste.py --ignore *.txt\n'
+            '  pymon teste.py --watch src\n'
+            '  pymon teste.py --root .\n'
+            '  pymon teste.py --debounce 1.0'
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -429,9 +455,21 @@ def main():
         help='Arquivo ou pasta que deve voltar a ser monitorado.'
     )
 
+    parser.add_argument(
+        '-r', '--root',
+        default=None,
+        help='Diretório raiz do projeto (padrão: detectado automaticamente).'
+    )
+
     args = parser.parse_args()
 
-    raiz = Path.cwd().resolve()    
+    if args.root:
+        raiz = Path(args.root).resolve()
+        if not raiz.is_dir():
+            terminal.erro(f'Diretório raiz inválido: {raiz}')
+            return
+    else:
+        raiz = encontrar_raiz_projeto()
 
     try:
 
@@ -446,7 +484,7 @@ def main():
         return
 
     # define os diretorios monitorados
-    diretorios = args.watch if args.watch else ['.']
+    diretorios = args.watch if args.watch else [str(raiz)]
 
     observer = Observer()
 
@@ -463,9 +501,10 @@ def main():
         caminho = Path(diretorio)
 
         if not caminho.is_absolute():
-            caminho = raiz / caminho
-
-        caminho = caminho.resolve()
+            candidato_cwd = (Path.cwd() / caminho).resolve()
+            caminho = candidato_cwd if candidato_cwd.exists() else (raiz / caminho).resolve()
+        else:
+            caminho = caminho.resolve()
         
         if not caminho.is_dir():
             terminal.erro(
