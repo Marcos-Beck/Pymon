@@ -147,6 +147,31 @@ def listar_arquivos(raiz, padroes=None, excecoes=None):
 
     return sorted(arquivos)
 
+def listar_arquivos_ignorados(raiz, padroes=None, excecoes=None):
+    '''
+    Lista os arquivos .py ignorados pelas regras de --ignore (desconsiderando PASTAS_IGNORADAS).
+    '''
+    ignorados = []
+    padroes = padroes or []
+    excecoes = excecoes or []
+
+    if not padroes:
+        return ignorados
+
+    for pasta, subpastas, nomes in os.walk(raiz):
+        subpastas[:] = [
+            nome for nome in subpastas
+            if nome.lower() not in PASTAS_IGNORADAS
+        ]
+
+        for nome in nomes:
+            if nome.lower().endswith('.py'):
+                caminho_arquivo = Path(pasta) / nome
+                if caminho_ignorado(caminho_arquivo, raiz, padroes, excecoes):
+                    ignorados.append(caminho_arquivo)
+
+    return sorted(ignorados)
+
 def selecionar_arquivo(raiz, informado=None, padroes=None, excecoes=None):
     '''
     Seleciona o arquivo .py a ser executado.
@@ -218,6 +243,42 @@ def selecionar_arquivo(raiz, informado=None, padroes=None, excecoes=None):
             f'Arquivo selecionado não é um arquivo .py: {arquivo}'
         )
     return arquivo
+
+def selecionar_ignorados(raiz, padroes, excecoes=None):
+    '''
+    Permite selecionar interativamente um arquivo para adicionar à lista de ignorados.
+    '''
+    arquivos = listar_arquivos(raiz, padroes=padroes, excecoes=excecoes)
+
+    if not arquivos:
+        terminal.info('Nenhum arquivo disponível para ignorar.')
+        return padroes
+
+    terminal.etapa('Arquivos para ignorar:')
+    for indice, arquivo in enumerate(arquivos, start=1):
+        try:
+            nome = arquivo.relative_to(raiz)
+        except ValueError:
+            nome = arquivo
+        terminal.info(f'[{indice}] {nome}')
+
+    while True:
+        escolha = input('\nSelecione o arquivo para ignorar (Enter para cancelar): ').strip()
+        if not escolha:
+            break
+        if escolha.isdigit():
+            indice = int(escolha) - 1
+            if 0 <= indice < len(arquivos):
+                try:
+                    relativo = arquivos[indice].relative_to(raiz).as_posix()
+                except ValueError:
+                    relativo = arquivos[indice].name
+                padroes.append(relativo)
+                terminal.sucesso(f'Ignorado: {relativo}')
+                break
+        terminal.erro('Opção inválida.')
+
+    return padroes
 
 # EXECUCAO
 
@@ -440,9 +501,11 @@ def main():
 
     parser.add_argument(
             '-i', '--ignore',
+            nargs='?',
+            const='__INTERATIVO__',
             action='append',
             default=[],
-            help='Arquivo ou padrão que deve ser ignorado.'
+            help='Arquivo ou padrão que deve ser ignorado (sem valor abre seleção interativa).'
     )
     
     parser.add_argument(
@@ -465,6 +528,12 @@ def main():
         help='Diretório raiz do projeto (padrão: detectado automaticamente).'
     )
 
+    parser.add_argument(
+        '--ignored',
+        action='store_true',
+        help='Lista os arquivos e pastas ignorados e encerra.'
+    )
+
     args = parser.parse_args()
 
     if args.root:
@@ -475,12 +544,32 @@ def main():
     else:
         raiz = encontrar_raiz_projeto()
 
+    padroes_ignore = [p for p in args.ignore if p != '__INTERATIVO__']
+
+    if args.ignored:
+        terminal.etapa('Pastas ignoradas por padrão:')
+        for pasta in sorted(PASTAS_IGNORADAS):
+            terminal.info(f'[-] {pasta}')
+        ignorados = listar_arquivos_ignorados(raiz, padroes=padroes_ignore, excecoes=args.unignore)
+        if ignorados:
+            terminal.etapa('Arquivos ignorados:')
+            for item in ignorados:
+                try:
+                    nome = item.relative_to(raiz)
+                except ValueError:
+                    nome = item
+                terminal.info(f'[-] {nome}')
+        return
+
+    if '__INTERATIVO__' in args.ignore:
+        padroes_ignore = selecionar_ignorados(raiz, padroes_ignore, excecoes=args.unignore)
+
     try:
 
         arquivo = selecionar_arquivo(
             raiz, 
             args.arquivo,
-            padroes=args.ignore,
+            padroes=padroes_ignore,
             excecoes=args.unignore,
         )
 
@@ -496,7 +585,7 @@ def main():
 
     handler = ReloadHandler(
         raiz=raiz,
-        padroes=args.ignore,
+        padroes=padroes_ignore,
         excessoes=args.unignore,
         arquivo=arquivo,
         debounce=max(0.1, args.debounce)  # garante que o debounce seja pelo menos 0.1 segundos
