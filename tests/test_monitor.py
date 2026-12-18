@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from pymon import monitor
+from src/modules import monitor
 
 
 class TestMonitor(unittest.TestCase):
@@ -44,6 +44,18 @@ class TestMonitor(unittest.TestCase):
             relativos = [p.relative_to(raiz).as_posix() for p in encontrados]
 
             self.assertEqual(relativos, ['app.py', 'src/core.py', 'tests/test_app.py'])
+
+            encontrados_sem_tests = monitor.listar_arquivos(raiz, padroes=['tests'])
+            relativos_sem_tests = [
+                p.relative_to(raiz).as_posix() for p in encontrados_sem_tests
+            ]
+            self.assertEqual(relativos_sem_tests, ['app.py', 'src/core.py'])
+
+            ignorados = monitor.listar_arquivos_ignorados(raiz, padroes=['tests'])
+            relativos_ignorados = [
+                p.relative_to(raiz).as_posix() for p in ignorados
+            ]
+            self.assertEqual(relativos_ignorados, ['tests/test_app.py'])
 
     def test_caminho_ignorado_e_unignore(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -122,6 +134,29 @@ class TestMonitor(unittest.TestCase):
             )
             self.assertEqual(res_mod.returncode, 0)
             self.assertIn('usage: pymon', res_mod.stdout)
+
+    def test_selecionar_ignorados_interativo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            (raiz / 'app.py').write_text('', encoding='utf-8')
+            (raiz / 'auxiliar.py').write_text('', encoding='utf-8')
+
+            padroes = []
+            with patch('builtins.input', return_value='2'):
+                resultado = monitor.selecionar_ignorados(raiz, padroes)
+
+            self.assertEqual(resultado, ['auxiliar.py'])
+
+    def test_comando_ignored(self):
+        res = subprocess.run(
+            ['pymon', '--ignored', '-i', 'temp'],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0)
+        self.assertIn('Pastas ignoradas por padrão', res.stdout)
+        self.assertIn('caminho_ignorado.py', res.stdout)
 
 
 if __name__ == '__main__':
