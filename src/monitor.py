@@ -247,7 +247,7 @@ def selecionar_arquivo(raiz, informado=None, padroes=None, excecoes=None):
         )
     return arquivo
 
-def selecionar_ignorados(raiz, padroes, excecoes=None):
+def selecionar_ignorar(raiz, padroes, excecoes=None):
     '''
     Permite selecionar interativamente um arquivo para adicionar à lista de ignorados.
     '''
@@ -270,7 +270,11 @@ def selecionar_ignorados(raiz, padroes, excecoes=None):
         terminal.info(f'[{indice}] {nome}')
 
     while True:
-        escolha = input('\nSelecione o arquivo para ignorar (Enter para cancelar): ').strip()
+        try:
+            escolha = input('\nSelecione o arquivo para ignorar (Ctrl+C para cancelar): ').strip()
+        except KeyboardInterrupt:
+            terminal.erro('Operação cancelada pelo usuário.')
+            break
         if not escolha:
             break
         if escolha.isdigit():
@@ -282,6 +286,51 @@ def selecionar_ignorados(raiz, padroes, excecoes=None):
                     relativo = arquivos[indice].name
                 padroes.append(relativo)
                 terminal.sucesso(f'Ignorado: {relativo}')
+                break
+        terminal.erro('Opção inválida.')
+
+    return padroes
+
+def selecionar_desconsiderar(raiz,padroes,excecoes=None):
+    '''
+    Permite selecionar interativamente um arquivo para remover da lista de ignorados.
+    '''
+    ignorados = listar_arquivos_ignorados(
+        raiz,
+        padroes=padroes,
+        excecoes=excecoes
+    )
+
+    if not ignorados:
+        terminal.info('Nenhum arquivo ignorado disponível para desconsiderar.')
+        terminal.info('Use a opção --ignore para adicionar arquivos à lista de ignorados.')
+        return padroes
+
+    terminal.etapa('Arquivos ignorados:')
+    for indice, arquivo in enumerate(ignorados, start=1):
+        try:
+            nome = arquivo.relative_to(raiz)
+        except ValueError:
+            nome = arquivo
+        terminal.info(f'[{indice}] {nome}')
+
+    while True:
+        try:
+            escolha = input('\nSelecione o arquivo para desconsiderar (Ctrl+C para cancelar): ').strip()
+        except KeyboardInterrupt:
+            terminal.erro('Operação cancelada pelo usuário.')
+            break
+        if not escolha:
+            break
+        if escolha.isdigit():
+            indice = int(escolha) - 1
+            if 0 <= indice < len(ignorados):
+                try:
+                    relativo = ignorados[indice].relative_to(raiz).as_posix()
+                except ValueError:
+                    relativo = ignorados[indice].name
+                padroes.remove(relativo)
+                terminal.sucesso(f'Desconsiderado: {relativo}')
                 break
         terminal.erro('Opção inválida.')
 
@@ -440,9 +489,6 @@ class ReloadHandler(FileSystemEventHandler):
 
             caminho = Path(caminho)
 
-            if caminho.suffix.lower() != '.py':
-                continue  # ignora arquivos que nao sao .py
-
             if caminho_ignorado(
                 caminho,
                 self.raiz,
@@ -524,9 +570,11 @@ def main():
 
     parser.add_argument(
         '-u', '--unignore',
+        nargs='?',
+        const='__INTERATIVO__',
         action='append',
         default=[],
-        help='Arquivo ou pasta que deve voltar a ser monitorado.'
+        help='Arquivo ou pasta que deve voltar a ser monitorado. (sem valor abre seleção interativa).'
     )
 
     parser.add_argument(
@@ -557,7 +605,7 @@ def main():
         terminal.etapa('Pastas ignoradas por padrão:')
         for pasta in sorted(PASTAS_IGNORADAS):
             terminal.info(f'[-] {pasta}')
-        ignorados = listar_arquivos_ignorados(raiz, padroes=padroes_ignore, excecoes=args.unignore)
+        ignorados = listar_arquivos_ignorados(raiz, padroes=padroes_ignore, excecoes=padroes_unignore)
         if ignorados:
             terminal.etapa('Arquivos ignorados:')
             for item in ignorados:
@@ -568,26 +616,43 @@ def main():
                 terminal.info(f'[-] {nome}')
         return
 
-    if '__INTERATIVO__' in args.ignore:
-        padroes_ignore = selecionar_ignorados(raiz, padroes_ignore, excecoes=args.unignore)
+    padroes_unignore = [p for p in args.unignore if p != '__INTERATIVO__']
 
-    try:
+    try: 
+
+        if '__INTERATIVO__' in args.ignore:
+            padroes_ignore = selecionar_ignorar(
+                raiz,
+                padroes_ignore,
+                excecoes=padroes_unignore
+            )
+
+            return
+
+        if '__INTERATIVO__' in args.unignore:
+            padroes_ignore = selecionar_desconsiderar(
+                raiz,
+                padroes_ignore,
+                excecoes=padroes_unignore
+            )
+
+            return
 
         arquivo = selecionar_arquivo(
             raiz, 
             args.arquivo,
             padroes=padroes_ignore,
-            excecoes=args.unignore,
+            excecoes=padroes_unignore,
         )
 
     except KeyboardInterrupt: 
-        terminal.erro('Seleção de arquivo cancelada pelo usuário. Encerrando...')
-        terminal.sucesso('Encerrado com sucesso.')
-        return
+            terminal.erro('Seleção de arquivo cancelada pelo usuário. Encerrando...')
+            terminal.sucesso('Encerrado com sucesso.')
+            return
 
     except (FileNotFoundError, ValueError) as erro:
-        terminal.erro(str(erro))
-        return
+            terminal.erro(str(erro))
+            return
 
     # define os diretorios monitorados
     diretorios = args.watch if args.watch else [str(raiz)]
@@ -597,7 +662,7 @@ def main():
     handler = ReloadHandler(
         raiz=raiz,
         padroes=padroes_ignore,
-        excessoes=args.unignore,
+        excecoes=padroes_unignore,
         arquivo=arquivo,
         debounce=max(0.1, args.debounce)  # garante que o debounce seja pelo menos 0.1 segundos
     )
