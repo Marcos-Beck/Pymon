@@ -83,7 +83,7 @@ class TestMonitor(unittest.TestCase):
             handler = monitor.ReloadHandler(
                 raiz=raiz,
                 padroes=['*.py'],
-                excessoes=['auxiliar.py'],
+                excecoes=['auxiliar.py'],
                 arquivo=alvo,
                 debounce=0.2,
             )
@@ -135,7 +135,7 @@ class TestMonitor(unittest.TestCase):
             self.assertEqual(res_mod.returncode, 0)
             self.assertIn('usage: pymon', res_mod.stdout)
 
-    def test_selecionar_ignorados_interativo(self):
+    def test_selecionar_ignorar_interativo(self):
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp).resolve()
             (raiz / 'app.py').write_text('', encoding='utf-8')
@@ -143,7 +143,7 @@ class TestMonitor(unittest.TestCase):
 
             padroes = []
             with patch('builtins.input', return_value='2'):
-                resultado = monitor.selecionar_ignorados(raiz, padroes)
+                resultado = monitor.selecionar_ignorar(raiz, padroes)
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
