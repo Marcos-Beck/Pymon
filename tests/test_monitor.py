@@ -68,6 +68,7 @@ class TestMonitor(unittest.TestCase):
                 monitor.caminho_ignorado(arquivo_test, raiz, ['tests'], ['tests'])
             )
             self.assertTrue(monitor.caminho_ignorado(arquivo_venv, raiz, []))
+            self.assertTrue(monitor.caminho_ignorado(raiz / '.pymonignore', raiz, []))
             self.assertFalse(
                 monitor.caminho_ignorado(arquivo_venv, raiz, [], ['lib.py'])
             )

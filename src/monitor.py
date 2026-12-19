@@ -137,6 +137,10 @@ def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
         if _corresponde_padrao(relativo_lower, nome_lower, partes, padrao):
             return False
 
+    # ignora arquivo de configuracao do proprio monitor
+    if nome_lower == '.pymonignore':
+        return True
+
     # ignora pastas padrao
     if any(parte in PASTAS_IGNORADAS for parte in partes):
         return True
