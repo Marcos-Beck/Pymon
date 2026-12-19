@@ -741,6 +741,8 @@ def main():
             recursive=True
         )
 
+    encerrando.clear()
+
     try:
 
         observer.start()  # inicia o monitoramento
@@ -756,15 +758,18 @@ def main():
 
     finally:
 
+        global timer_reinicio
+
         encerrando.set()
 
         with bloqueio_timer:
 
             if timer_reinicio is not None:
                 timer_reinicio.cancel()  # cancela o temporizador se estiver ativo
+                timer_reinicio = None
 
         observer.stop()  # para o monitoramento
-        observer.join()  # aguarda o monitoramento encerrar
+        observer.join(timeout=5)  # aguarda o monitoramento encerrar sem travar indefinidamente
 
         with bloqueio_processo:
             
