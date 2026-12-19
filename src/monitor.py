@@ -363,8 +363,25 @@ def selecionar_desconsiderar(raiz,padroes,excecoes=None):
                     relativo = ignorados[indice].relative_to(raiz).as_posix()
                 except ValueError:
                     relativo = ignorados[indice].name
-                padroes.remove(relativo)
-                terminal.sucesso(f'Desconsiderado: {relativo}')
+                if relativo in padroes:
+                    padroes.remove(relativo)
+                    terminal.sucesso(f'Desconsiderado: {relativo}')
+                else:
+                    relativo_lower = relativo.lower()
+                    nome_lower = ignorados[indice].name.lower()
+                    partes = relativo_lower.split('/')
+                    correspondentes = [
+                        p for p in padroes
+                        if _corresponde_padrao(relativo_lower, nome_lower, partes, p)
+                    ]
+                    if correspondentes:
+                        for p in correspondentes:
+                            padroes.remove(p)
+                        terminal.sucesso(
+                            f'Regra(s) removida(s) para {relativo}: {", ".join(correspondentes)}'
+                        )
+                    else:
+                        terminal.info(f'Nenhuma regra exata encontrada para {relativo}.')
                 break
         terminal.erro('Opção inválida.')
 

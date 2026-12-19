@@ -147,6 +147,18 @@ class TestMonitor(unittest.TestCase):
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
+    def test_selecionar_desconsiderar_por_padrao(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            pasta = raiz / 'temp'
+            pasta.mkdir()
+            (pasta / 'auxiliar.py').write_text('', encoding='utf-8')
+
+            with patch('builtins.input', return_value='1'):
+                resultado = monitor.selecionar_desconsiderar(raiz, ['temp'])
+
+            self.assertEqual(resultado, [])
+
     def test_agendar_reinicio_aplica_debounce(self):
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp).resolve()
