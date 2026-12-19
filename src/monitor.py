@@ -403,6 +403,26 @@ def parar_processo():
 
     processo = None  # reseta o processo para None
 
+def obter_python_projeto(raiz):
+    '''
+    Prioriza o interpretador Python do ambiente virtual do projeto, se existir.
+    '''
+    candidatos = (
+        Path(raiz) / '.venv' / 'Scripts' / 'python.exe',
+        Path(raiz) / 'venv' / 'Scripts' / 'python.exe',
+        Path(raiz) / 'env' / 'Scripts' / 'python.exe',
+        Path(raiz) / '.venv' / 'bin' / 'python',
+        Path(raiz) / 'venv' / 'bin' / 'python',
+        Path(raiz) / 'env' / 'bin' / 'python',
+    )
+
+    for candidato in candidatos:
+        if candidato.is_file():
+            return str(candidato)
+
+    return sys.executable
+
+
 def executar(arquivo,raiz):
     '''
     Executa ou reinicia o arquivo selecionado.
@@ -426,6 +446,8 @@ def executar(arquivo,raiz):
         terminal.info(f'DIRETORIO DO PROJETO: {raiz}')
         terminal.info(f'MONITORAMENTO ATIVO')
 
+        interpretador = obter_python_projeto(raiz)
+
         terminal.info(f'Executando: {arquivo.name}')
 
         # inclui a raiz do projeto no caminho de importacao para facilitar imports de modulos em subpastas
@@ -442,7 +464,7 @@ def executar(arquivo,raiz):
 
             processo = subprocess.Popen(
                 [
-                    sys.executable,  # caminho do interpretador python que esta rodando este script
+                    interpretador,  # interpretador do projeto (.venv/venv/env) ou o Python atual
                     str(arquivo)  # caminho do arquivo .py a ser executado
                 ],
                 cwd=str(raiz),  # define a raiz do projeto como diretorio de trabalho
