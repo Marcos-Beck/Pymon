@@ -253,7 +253,12 @@ def selecionar_ignorados(raiz, padroes, excecoes=None):
     '''
     Permite selecionar interativamente um arquivo para adicionar à lista de ignorados.
     '''
-    arquivos = listar_arquivos(raiz, padroes=padroes, excecoes=excecoes)
+    arquivos = listar_arquivos(
+        raiz,
+        padroes=padroes,
+        excecoes=excecoes,
+        apenas_py=False
+        )
 
     if not arquivos:
         terminal.info('Nenhum arquivo disponível para ignorar.')
