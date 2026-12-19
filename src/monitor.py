@@ -148,8 +148,6 @@ def listar_arquivos(raiz, padroes=None, excecoes=None, apenas_py=True):
             if not caminho_ignorado(caminho, raiz, padroes, excecoes):
                 arquivos.append(caminho)
 
-        return sorted(arquivos)
-
     return sorted(arquivos)
 
 def listar_arquivos_ignorados(raiz, padroes=None, excecoes=None):
@@ -257,8 +255,7 @@ def selecionar_ignorados(raiz, padroes, excecoes=None):
         raiz,
         padroes=padroes,
         excecoes=excecoes,
-        apenas_py=False
-        )
+        apenas_py=False)
 
     if not arquivos:
         terminal.info('Nenhum arquivo disponível para ignorar.')
