@@ -147,6 +147,16 @@ class TestMonitor(unittest.TestCase):
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
+    def test_obter_python_projeto_prioriza_venv(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            self.assertEqual(monitor.obter_python_projeto(raiz), sys.executable)
+
+            venv_python = raiz / '.venv' / 'Scripts' / 'python.exe'
+            venv_python.parent.mkdir(parents=True)
+            venv_python.write_text('', encoding='utf-8')
+            self.assertEqual(monitor.obter_python_projeto(raiz), str(venv_python))
+
     def test_comando_ignored(self):
         res = subprocess.run(
             ['pymon', '--ignored', '-i', 'temp'],
