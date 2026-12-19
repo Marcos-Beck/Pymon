@@ -179,9 +179,9 @@ def listar_arquivos(raiz, padroes=None, excecoes=None, apenas_py=True):
 
     return sorted(arquivos)
 
-def listar_arquivos_ignorados(raiz, padroes=None, excecoes=None):
+def listar_arquivos_ignorados(raiz, padroes=None, excecoes=None, apenas_py=True):
     '''
-    Lista os arquivos .py ignorados pelas regras de --ignore (desconsiderando PASTAS_IGNORADAS).
+    Lista os arquivos ignorados pelas regras de --ignore (desconsiderando PASTAS_IGNORADAS).
     '''
     ignorados = []
     padroes = padroes or []
@@ -197,10 +197,11 @@ def listar_arquivos_ignorados(raiz, padroes=None, excecoes=None):
         ]
 
         for nome in nomes:
-            if nome.lower().endswith('.py'):
-                caminho_arquivo = Path(pasta) / nome
-                if caminho_ignorado(caminho_arquivo, raiz, padroes, excecoes):
-                    ignorados.append(caminho_arquivo)
+            if apenas_py and not nome.lower().endswith('.py'):
+                continue
+            caminho_arquivo = Path(pasta) / nome
+            if caminho_ignorado(caminho_arquivo, raiz, padroes, excecoes):
+                ignorados.append(caminho_arquivo)
 
     return sorted(ignorados)
 
@@ -332,7 +333,8 @@ def selecionar_desconsiderar(raiz,padroes,excecoes=None):
     ignorados = listar_arquivos_ignorados(
         raiz,
         padroes=padroes,
-        excecoes=excecoes
+        excecoes=excecoes,
+        apenas_py=False
     )
 
     if not ignorados:
@@ -540,8 +542,9 @@ class ReloadHandler(FileSystemEventHandler):
 
         # considera tambem o destino em alteracoes de renomear
 
-        if hasattr(event, 'dest_path'):
-            caminhos.append(event.dest_path)
+        dest_path = getattr(event, 'dest_path', None)
+        if dest_path:
+            caminhos.append(dest_path)
 
         for caminho in caminhos:
 

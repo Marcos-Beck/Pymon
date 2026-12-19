@@ -147,6 +147,32 @@ class TestMonitor(unittest.TestCase):
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
+    def test_reload_handler_ignora_dest_path_vazio(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            alvo = raiz / 'main.py'
+            csv = raiz / 'tests' / 'temp' / 'test.csv'
+            csv.parent.mkdir(parents=True)
+            alvo.write_text('', encoding='utf-8')
+            csv.write_text('', encoding='utf-8')
+
+            handler = monitor.ReloadHandler(
+                raiz=raiz,
+                padroes=['tests/temp/test.csv'],
+                excecoes=[],
+                arquivo=alvo,
+                debounce=0.2,
+            )
+
+            evento = MagicMock()
+            evento.is_directory = False
+            evento.src_path = str(csv)
+            evento.dest_path = ''
+
+            with patch.object(monitor, 'agendar_reinicio') as mock_agendar:
+                handler.verificar_evento(evento)
+                mock_agendar.assert_not_called()
+
     def test_selecionar_desconsiderar_por_padrao(self):
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp).resolve()
