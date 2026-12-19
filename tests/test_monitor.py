@@ -147,6 +147,21 @@ class TestMonitor(unittest.TestCase):
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
+    def test_agendar_reinicio_aplica_debounce(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            alvo = raiz / 'main.py'
+            alvo.write_text('', encoding='utf-8')
+            monitor.encerrando.clear()
+
+            with patch.object(monitor, 'executar') as mock_executar:
+                monitor.agendar_reinicio(alvo, raiz, 0.15)
+                monitor.agendar_reinicio(alvo, raiz, 0.15)
+                monitor.agendar_reinicio(alvo, raiz, 0.15)
+                import time
+                time.sleep(0.35)
+                self.assertEqual(mock_executar.call_count, 1)
+
     def test_obter_python_projeto_prioriza_venv(self):
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp).resolve()

@@ -502,21 +502,6 @@ def agendar_reinicio(arquivo, raiz, debounce):
         timer_reinicio.daemon = True  # garante que o temporizador nao bloqueie a finalizacao do script
         timer_reinicio.start()  # inicia o temporizador
 
-def reiniciar(arquivo,raiz):
-    '''
-    Executa novamente o arquivo selecionado
-    '''
-    global timer_reinicio
-
-    with bloqueio_timer:  # garante que apenas um temporizador seja iniciado por vez
-
-        if encerrando.is_set():
-            return  # se o processo esta sendo encerrado nao reinicia
-
-        terminal.sucesso('Arquivo alterado! Reiniciando...')
-
-        executar(arquivo, raiz)  # reinicia o processo imediatamente
-
 # MONITORAMENTO 
 
 class ReloadHandler(FileSystemEventHandler):
