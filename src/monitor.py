@@ -575,6 +575,7 @@ def main():
 
     except KeyboardInterrupt: 
         terminal.erro('Seleção de arquivo cancelada pelo usuário. Encerrando...')
+        terminal.sucesso('Encerrado com sucesso.')
         return
 
     except (FileNotFoundError, ValueError) as erro:
