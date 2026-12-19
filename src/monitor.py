@@ -122,7 +122,7 @@ def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
 
 # SELECAO DO ARQUIVO
 
-def listar_arquivos(raiz, padroes=None, excecoes=None):
+def listar_arquivos(raiz, padroes=None, excecoes=None, apenas_py=True):
     '''
     Lista todos os arquivos .py na raiz e subpastas, ignorando pastas e arquivos especificados.
     '''
@@ -140,10 +140,15 @@ def listar_arquivos(raiz, padroes=None, excecoes=None):
 
         for nome in nomes:
 
-            if nome.lower().endswith('.py'):
-                caminho_arquivo = Path(pasta) / nome
-                if not caminho_ignorado(caminho_arquivo, raiz, padroes, excecoes):
-                    arquivos.append(caminho_arquivo)
+            if apenas_py and not nome.lower().endswith('.py'):
+                continue
+
+            caminho = Path(pasta) / nome
+
+            if not caminho_ignorado(caminho, raiz, padroes, excecoes):
+                arquivos.append(caminho)
+
+        return sorted(arquivos)
 
     return sorted(arquivos)
 
