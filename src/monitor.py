@@ -70,6 +70,58 @@ def encontrar_raiz_projeto(inicio=None):
 
     return atual
 
+def carregar_ignorados(raiz):
+    '''
+    Carrega os arquivos e pastas ignorados do arquivo .pymonignore na raiz do projeto.
+    '''
+    ignorados = []
+
+    arquivo_ignore = raiz / '.pymonignore'
+
+    if not arquivo_ignore.exists():
+        return []
+
+    return [
+        linha.strip()
+        for linha in arquivo_ignore.read_text(encoding='utf-8').splitlines()
+        if linha.strip()
+    ]
+
+def salvar_ignorados(raiz, padroes):
+    '''
+    Salva as regras de ignorados no arquivo .pymonignore.
+    '''
+    arquivo = raiz / '.pymonignore'
+
+    conteudo = '\n'.join(padroes)
+
+    arquivo.write_text(
+        conteudo + ('\n' if conteudo else ''),
+        encoding='utf-8'
+    )
+
+def _corresponde_padrao(relativo_lower, nome_lower, partes, padrao):
+    padrao = padrao.strip().replace('\\', '/').strip('/').lower()
+
+    if not padrao:
+        return False
+
+    if '/' in padrao:
+        return (
+            relativo_lower == padrao
+            or relativo_lower.startswith(padrao + '/')
+            or fnmatch.fnmatch(relativo_lower, padrao)
+        )
+
+    if fnmatch.fnmatch(nome_lower, padrao):
+        return True
+
+    if fnmatch.fnmatch(relativo_lower, padrao):
+        return True
+
+    return any(fnmatch.fnmatch(parte, padrao) for parte in partes)
+
+
 def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
     '''
     Verifica se o caminho deve ser ignorado.
@@ -82,40 +134,22 @@ def caminho_ignorado(caminho, raiz, padroes, excecoes=None):
     except ValueError:
         relativo = caminho.resolve().as_posix()
 
-    partes = relativo.lower().split('/')
+    relativo_lower = relativo.lower()
+    nome_lower = caminho.name.lower()
+    partes = relativo_lower.split('/')
 
-    # verifica excecoes (tem prioridade sobre regras de ignorar)
+    # verifica excecoes (tem prioridade sobre regras de ignorar e pastas padrao)
     for padrao in excecoes:
-
-        padrao = padrao.lower()
-
-        if fnmatch.fnmatch(relativo.lower(), padrao):
-            return False
-
-        if any(
-            fnmatch.fnmatch(parte.lower(), padrao)
-            for parte in partes
-        ):
+        if _corresponde_padrao(relativo_lower, nome_lower, partes, padrao):
             return False
 
     # ignora pastas padrao
-    if any(
-        parte in PASTAS_IGNORADAS for parte in partes
-    ):
+    if any(parte in PASTAS_IGNORADAS for parte in partes):
         return True
 
-    # verifica padroes adc de ignorar
+    # verifica padroes adicionais de ignorar
     for padrao in padroes:
-
-        padrao = padrao.lower()
-
-        if fnmatch.fnmatch(caminho.name.lower(), padrao):
-            return True
-
-        if fnmatch.fnmatch(relativo.lower(), padrao):
-            return True
-
-        if any(fnmatch.fnmatch(parte, padrao) for parte in partes):
+        if _corresponde_padrao(relativo_lower, nome_lower, partes, padrao):
             return True
 
     return False
@@ -132,11 +166,12 @@ def listar_arquivos(raiz, padroes=None, excecoes=None, apenas_py=True):
 
     for pasta, subpastas, nomes in os.walk(raiz):
 
-        # evita entrar em pastas ignoradas
-        subpastas[:] = [
-            nome for nome in subpastas
-            if not caminho_ignorado(Path(pasta) / nome, raiz, padroes, excecoes)
-        ]
+        # evita entrar em pastas ignoradas quando nao ha excecoes (--unignore)
+        if not excecoes:
+            subpastas[:] = [
+                nome for nome in subpastas
+                if not caminho_ignorado(Path(pasta) / nome, raiz, padroes, excecoes)
+            ]
 
         for nome in nomes:
 
@@ -239,6 +274,11 @@ def selecionar_arquivo(raiz, informado=None, padroes=None, excecoes=None):
     if not arquivo.exists():
         raise FileNotFoundError(
             f'Arquivo não encontrado: {arquivo}'
+        )
+
+    if not arquivo.is_file():
+        raise ValueError(
+            f'Caminho selecionado não é um arquivo: {arquivo}'
         )
 
     if arquivo.suffix.lower() != '.py':
@@ -462,12 +502,12 @@ class ReloadHandler(FileSystemEventHandler):
     Manipulador de eventos para monitorar alterações em arquivos.
     '''
 
-    def __init__(self, raiz, padroes, excessoes, arquivo, debounce):
+    def __init__(self, raiz, padroes, excecoes, arquivo, debounce):
         super().__init__()
 
         self.raiz = raiz
         self.padroes = padroes
-        self.excessoes = excessoes
+        self.excecoes = excecoes
         self.arquivo = arquivo
         self.debounce = debounce
 
@@ -493,7 +533,7 @@ class ReloadHandler(FileSystemEventHandler):
                 caminho,
                 self.raiz,
                 self.padroes,
-                self.excessoes
+                self.excecoes
             ):
                 continue  # ignora arquivos que estao em pastas ignoradas ou que correspondem a padroes de ignorar
 
@@ -599,24 +639,25 @@ def main():
     else:
         raiz = encontrar_raiz_projeto()
 
-    padroes_ignore = [p for p in args.ignore if p != '__INTERATIVO__']
+    padroes_ignore = carregar_ignorados(raiz)
 
-    if args.ignored:
-        terminal.etapa('Pastas ignoradas por padrão:')
-        for pasta in sorted(PASTAS_IGNORADAS):
-            terminal.info(f'[-] {pasta}')
-        ignorados = listar_arquivos_ignorados(raiz, padroes=padroes_ignore, excecoes=padroes_unignore)
-        if ignorados:
-            terminal.etapa('Arquivos ignorados:')
-            for item in ignorados:
-                try:
-                    nome = item.relative_to(raiz)
-                except ValueError:
-                    nome = item
-                terminal.info(f'[-] {nome}')
-        return
+    padroes_cli = [
+        p for p in args.ignore
+        if p != '__INTERATIVO__'
+    ]
 
-    padroes_unignore = [p for p in args.unignore if p != '__INTERATIVO__']
+    padroes_ignore.extend(
+        p for p in padroes_cli
+        if p not in padroes_ignore
+    )
+
+    padroes_unignore = [
+        p for p in args.unignore
+        if p != '__INTERATIVO__'
+    ]
+
+    if padroes_cli:
+        salvar_ignorados(raiz, padroes_ignore)
 
     try: 
 
@@ -627,6 +668,8 @@ def main():
                 excecoes=padroes_unignore
             )
 
+            salvar_ignorados(raiz, padroes_ignore)
+
             return
 
         if '__INTERATIVO__' in args.unignore:
@@ -635,6 +678,8 @@ def main():
                 padroes_ignore,
                 excecoes=padroes_unignore
             )
+
+            salvar_ignorados(raiz, padroes_ignore)
 
             return
 
