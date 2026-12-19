@@ -13,7 +13,7 @@ from watchdog.events import FileSystemEventHandler
 try:
     from .modules import terminal
 except ImportError:
-    from modules import terminal
+    from .modules import terminal
 
 # configuracoes
 
@@ -301,7 +301,7 @@ def parar_processo():
             processo.wait(timeout=5)  # espera o processo encerrar
 
         except subprocess.TimeoutExpired:
-            terminal.info('Processo não encerrou, forçando encerramento...')
+            terminal.erro('Processo não encerrou, forçando encerramento...')
             processo.kill()  # força o encerramento
             processo.wait()  # espera o processo encerrar
 
@@ -573,8 +573,11 @@ def main():
             excecoes=args.unignore,
         )
 
-    except (FileNotFoundError, ValueError) as erro:
+    except KeyboardInterrupt: 
+        terminal.erro('Seleção de arquivo cancelada pelo usuário. Encerrando...')
+        return
 
+    except (FileNotFoundError, ValueError) as erro:
         terminal.erro(str(erro))
         return
 

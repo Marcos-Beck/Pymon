@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from src/modules import monitor
+from pymon import monitor
 
 
 class TestMonitor(unittest.TestCase):
