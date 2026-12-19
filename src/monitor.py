@@ -48,12 +48,6 @@ encerrando = threading.Event() # sinaliza que o processo esta sendo encerrado
 
 # FUNCOES AUX 
 
-def limpar_terminal():
-    '''
-    Limpa o terminal.
-    '''
-    os.system('cls' if os.name == 'nt' else 'clear') # funciona no win, linux e mac :D
-
 def encontrar_raiz_projeto(inicio=None):
     '''
     Procura a raiz do projeto subindo na árvore de diretórios a partir de `inicio`
@@ -435,7 +429,7 @@ def executar(arquivo,raiz):
             return  # se o processo esta sendo encerrado nao inicia outro
 
         parar_processo()  # encerra o processo anterior
-        limpar_terminal()  # limpa o terminal antes de iniciar o novo processo
+        terminal.limpar_terminal()  # limpa o terminal antes de iniciar o novo processo
         
         try:
             nome_exibicao = arquivo.relative_to(raiz)

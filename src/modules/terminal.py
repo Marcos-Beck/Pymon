@@ -1,4 +1,5 @@
 
+import os
 from datetime import datetime
 from colorama import init, Fore, Back, Style
 
@@ -45,9 +46,6 @@ def log(tipo, mensagem):
 def info(mensagem):
     log('INFO', mensagem)
 
-def titulo(mensagem):
-    log('TITULO', mensagem)
-
 def sucesso(mensagem):
     log('SUCCESS', mensagem)
 
@@ -68,6 +66,13 @@ def titulo(mensagem):
 
 def separador():
     print(Fore.LIGHTBLACK_EX + "-" * 55)
+
+
+def limpar_terminal():
+    '''
+    Limpa o terminal.
+    '''
+    os.system('cls' if os.name == 'nt' else 'clear')
 
 
 def progresso(atual, total, mensagem):
