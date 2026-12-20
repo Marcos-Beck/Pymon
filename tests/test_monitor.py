@@ -247,16 +247,33 @@ class TestMonitor(unittest.TestCase):
             venv_python.write_text('', encoding='utf-8')
             self.assertEqual(monitor.obter_python_projeto(raiz), str(venv_python))
 
-    def test_comando_ignored(self):
-        res = subprocess.run(
-            ['pymon', '--ignored', '-i', 'temp'],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(res.returncode, 0)
-        self.assertIn('Pastas ignoradas por padrão', res.stdout)
-        self.assertIn('caminho_ignorado.py', res.stdout)
+    def test_pymonignore_trata_oserror(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            arquivo = raiz / '.pymonignore'
+            arquivo.write_text('temp\n', encoding='utf-8')
+
+            with patch.object(Path, 'read_text', side_effect=PermissionError('negado')):
+                self.assertEqual(monitor.carregar_ignorados(raiz), [])
+
+            with patch.object(Path, 'write_text', side_effect=PermissionError('negado')):
+                monitor.salvar_ignorados(raiz, ['temp'])
+
+    def test_selecionar_ignorar_propaga_keyboard_interrupt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            (raiz / 'app.py').write_text('', encoding='utf-8')
+            with patch('builtins.input', side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    monitor.selecionar_ignorar(raiz, [])
+
+    def test_selecionar_desconsiderar_propaga_keyboard_interrupt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            (raiz / 'app.py').write_text('', encoding='utf-8')
+            with patch('builtins.input', side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    monitor.selecionar_desconsiderar(raiz, ['app.py'])
 
 
 if __name__ == '__main__':

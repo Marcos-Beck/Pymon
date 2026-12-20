@@ -13,7 +13,7 @@ from watchdog.events import FileSystemEventHandler
 try:
     from .modules import terminal
 except ImportError:
-    from .modules import terminal
+    from modules import terminal
 
 # configuracoes
 
@@ -68,18 +68,20 @@ def carregar_ignorados(raiz):
     '''
     Carrega os arquivos e pastas ignorados do arquivo .pymonignore na raiz do projeto.
     '''
-    ignorados = []
-
     arquivo_ignore = raiz / '.pymonignore'
 
     if not arquivo_ignore.exists():
         return []
 
-    return [
-        linha.strip()
-        for linha in arquivo_ignore.read_text(encoding='utf-8').splitlines()
-        if linha.strip()
-    ]
+    try:
+        return [
+            linha.strip()
+            for linha in arquivo_ignore.read_text(encoding='utf-8').splitlines()
+            if linha.strip()
+        ]
+    except OSError as erro:
+        terminal.erro(f'Erro ao ler {arquivo_ignore}: {erro}')
+        return []
 
 def salvar_ignorados(raiz, padroes):
     '''
@@ -89,10 +91,13 @@ def salvar_ignorados(raiz, padroes):
 
     conteudo = '\n'.join(padroes)
 
-    arquivo.write_text(
-        conteudo + ('\n' if conteudo else ''),
-        encoding='utf-8'
-    )
+    try:
+        arquivo.write_text(
+            conteudo + ('\n' if conteudo else ''),
+            encoding='utf-8'
+        )
+    except OSError as erro:
+        terminal.erro(f'Erro ao salvar {arquivo}: {erro}')
 
 def _corresponde_padrao(relativo_lower, nome_lower, partes, padrao):
     padrao = padrao.strip().replace('\\', '/').strip('/').lower()
@@ -309,11 +314,7 @@ def selecionar_ignorar(raiz, padroes, excecoes=None):
         terminal.info(f'[{indice}] {nome}')
 
     while True:
-        try:
-            escolha = input('\nSelecione o arquivo para ignorar (Ctrl+C para cancelar): ').strip()
-        except KeyboardInterrupt:
-            terminal.erro('Operação cancelada pelo usuário.')
-            break
+        escolha = input('\nSelecione o arquivo para ignorar (Ctrl+C para cancelar): ').strip()
         if not escolha:
             break
         if escolha.isdigit():
@@ -355,11 +356,7 @@ def selecionar_desconsiderar(raiz,padroes,excecoes=None):
         terminal.info(f'[{indice}] {nome}')
 
     while True:
-        try:
-            escolha = input('\nSelecione o arquivo para desconsiderar (Ctrl+C para cancelar): ').strip()
-        except KeyboardInterrupt:
-            terminal.erro('Operação cancelada pelo usuário.')
-            break
+        escolha = input('\nSelecione o arquivo para desconsiderar (Ctrl+C para cancelar): ').strip()
         if not escolha:
             break
         if escolha.isdigit():
@@ -643,19 +640,13 @@ def main():
         const='__INTERATIVO__',
         action='append',
         default=[],
-        help='Arquivo ou pasta que deve voltar a ser monitorado. (sem valor abre seleção interativa).'
+        help='Arquivo ou pasta para liberar na execução; sem valor, remove uma regra do .pymonignore.'
     )
 
     parser.add_argument(
         '-r', '--root',
         default=None,
         help='Diretório raiz do projeto (padrão: detectado automaticamente).'
-    )
-
-    parser.add_argument(
-        '--ignored',
-        action='store_true',
-        help='Lista os arquivos e pastas ignorados e encerra.'
     )
 
     args = parser.parse_args()
