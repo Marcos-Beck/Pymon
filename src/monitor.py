@@ -554,6 +554,10 @@ class ReloadHandler(FileSystemEventHandler):
 
             caminho = Path(caminho)
 
+            if caminho.name.lower() == '.pymonignore':
+                self.padroes = carregar_ignorados(self.raiz)
+                continue
+
             if caminho_ignorado(
                 caminho,
                 self.raiz,

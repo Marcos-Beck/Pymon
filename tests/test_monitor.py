@@ -148,6 +148,42 @@ class TestMonitor(unittest.TestCase):
 
             self.assertEqual(resultado, ['auxiliar.py'])
 
+    def test_reload_handler_recarrega_pymonignore_sem_reiniciar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp).resolve()
+            alvo = raiz / 'main.py'
+            csv = raiz / 'dados.csv'
+            pymonignore = raiz / '.pymonignore'
+            alvo.write_text('', encoding='utf-8')
+            csv.write_text('', encoding='utf-8')
+            pymonignore.write_text('dados.csv\n', encoding='utf-8')
+
+            handler = monitor.ReloadHandler(
+                raiz=raiz,
+                padroes=[],
+                excecoes=[],
+                arquivo=alvo,
+                debounce=0.2,
+            )
+
+            evento_ignore = MagicMock()
+            evento_ignore.is_directory = False
+            evento_ignore.src_path = str(pymonignore)
+            evento_ignore.dest_path = ''
+
+            evento_csv = MagicMock()
+            evento_csv.is_directory = False
+            evento_csv.src_path = str(csv)
+            evento_csv.dest_path = ''
+
+            with patch.object(monitor, 'agendar_reinicio') as mock_agendar:
+                handler.verificar_evento(evento_ignore)
+                mock_agendar.assert_not_called()
+                self.assertEqual(handler.padroes, ['dados.csv'])
+
+                handler.verificar_evento(evento_csv)
+                mock_agendar.assert_not_called()
+
     def test_reload_handler_ignora_dest_path_vazio(self):
         with tempfile.TemporaryDirectory() as tmp:
             raiz = Path(tmp).resolve()
