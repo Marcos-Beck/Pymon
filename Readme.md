@@ -1,78 +1,83 @@
-## Monitor Python
+## Monitor Python (`pymon`)
 
-Monitor de arquivos Python com reinicialização automática do programa quando arquivos monitorados são modificados, criados, excluídos ou renomeados.
-
-**Importante: os códigos abaixo são exemplos e podem ser adaptados conforme necessário.**
+Monitor de arquivos com reinicialização automática de um script Python quando arquivos monitorados do projeto são modificados, criados, excluídos ou renomeados.
 
 ### 1. Inicialização
 
-**Abrir o monitor com seleção interativa do arquivo:**
+**Abrir o monitor com seleção interativa do arquivo `.py`:**
 
 ```bash
-py monitor.py
+pymon
 ```
 
 **Executar diretamente um arquivo específico:**
 
 ```bash
-py monitor.py teste_monitor.py
+pymon main.py
 ```
 
-Também é possível informar o caminho relativo:
+Também é possível informar o caminho relativo ou absoluto:
 
 ```bash
-py monitor.py modules/main.py
+pymon src/main.py
 ```
 
-### 2. Monitoramento de diretórios
+Alternativamente, é possível executar via módulo Python:
+
+```bash
+py -m pymon
+```
+
+### 2. Raiz do projeto e ambiente virtual
+
+- A raiz do projeto é detectada automaticamente subindo a árvore de diretórios até encontrar um marcador (`.git`, `pyproject.toml`, `setup.py`, `setup.cfg` ou `requirements.txt`).
+- Para definir a raiz manualmente, utilize `-r` / `--root`:
+
+```bash
+pymon main.py --root C:\caminho\do\projeto
+```
+
+- Ao executar o arquivo selecionado, o `pymon` prioriza automaticamente o interpretador do ambiente virtual do projeto (`.venv`, `venv` ou `env`), utilizando o Python atual (`sys.executable`) como fallback.
+
+### 3. Monitoramento de diretórios
 
 **Monitorar todo o projeto (padrão):**
 
 ```bash
-py monitor.py teste_monitor.py
+pymon main.py
 ```
 
-**Monitorar um diretório específico:**
+**Monitorar diretórios específicos:**
 
 ```bash
-py monitor.py teste_monitor.py --watch modules
+pymon main.py --watch src
+pymon main.py -w src -w modules
 ```
 
-**Monitorar vários diretórios:**
+O monitoramento é recursivo e reinicia o script para alterações em qualquer arquivo que não esteja ignorado.
+
+### 4. Ignorar arquivos e pastas (`.pymonignore`)
+
+As regras adicionadas via `-i` / `--ignore` são salvas no arquivo `.pymonignore` na raiz do projeto e recarregadas automaticamente sem precisar reiniciar o monitor.
+
+**Seleção interativa de arquivo para ignorar (inclui extensões diferentes de `.py`):**
 
 ```bash
-py monitor.py teste_monitor.py --watch modules --watch projects
+pymon -i
 ```
 
-O monitoramento é recursivo, incluindo as subpastas dos diretórios selecionados.
-
-### 3. Ignorar arquivos e pastas
-
-**Ignorar uma pasta:**
+**Ignorar uma pasta, arquivo ou padrão diretamente:**
 
 ```bash
-py monitor.py teste_monitor.py --ignore test
+pymon -i logs
+pymon -i auxiliar.py
+pymon -i "*.csv"
+pymon main.py -i tests -i "*.log"
 ```
 
-**Ignorar um arquivo específico:**
+> No PowerShell, mantenha padrões com `*` entre aspas para evitar expansão pelo shell.
 
-```bash
-py monitor.py teste_monitor.py --ignore auxiliar.py
-```
-
-**Ignorar arquivos por extensão ou padrão:**
-
-```bash
-py monitor.py teste_monitor.py --ignore "*.log"
-```
-
-**Ignorar vários arquivos ou pastas:**
-
-```bash
-py monitor.py teste_monitor.py --ignore test --ignore "*.log" --ignore arquivo.py
-```
-
-O monitor já ignora automaticamente algumas pastas:
+O monitor já ignora automaticamente o `.pymonignore` e as seguintes pastas:
 
 - `.git`
 - `.venv`
@@ -83,63 +88,36 @@ O monitor já ignora automaticamente algumas pastas:
 - `dist`
 - `.pytest_cache`
 
-### 4. Reativar arquivos e pastas ignorados
+### 5. Desconsiderar / liberar arquivos e pastas
 
-O parâmetro `--unignore` cria uma exceção às regras de exclusão.
-
-**Reativar uma pasta:**
+**Seleção interativa para remover uma regra do `.pymonignore`:**
 
 ```bash
-py monitor.py teste_monitor.py --ignore test --unignore test
+pymon -u
 ```
 
-**Reativar um arquivo:**
+**Liberar um arquivo ou pasta na execução (prioridade sobre `.pymonignore`, `-i` e pastas padrão):**
 
 ```bash
-py monitor.py teste_monitor.py --ignore "*.py" --unignore auxiliar.py
+pymon main.py --ignore logs --unignore logs/importante.py
+pymon main.py --unignore .venv
 ```
 
-As exceções têm prioridade sobre as regras de exclusão, inclusive sobre as pastas ignoradas automaticamente.
+### 6. Configurar o tempo de reinicialização (`--debounce`)
 
-### 5. Configurar o tempo de reinicialização
-
-O parâmetro `--debounce` define o intervalo de espera após a última alteração detectada, evitando reinicializações repetidas durante um mesmo salvamento.
-
-**Usar o padrão (0,6 segundo):**
+Define o intervalo de espera após a última alteração detectada (padrão: `0.6` s, mínimo: `0.1` s):
 
 ```bash
-py monitor.py teste_monitor.py
+pymon main.py --debounce 1.0
 ```
 
-**Definir 1 segundo:**
+### 7. Ajuda e encerramento
 
 ```bash
-py monitor.py teste_monitor.py --debounce 1
+pymon --help
 ```
 
-**Definir 2 segundos:**
-
-```bash
-py monitor.py teste_monitor.py --debounce 2
-```
-
-O valor mínimo aceito é de 0,1 segundo.
-
-### 6. Consultar os comandos disponíveis
-
-```bash
-py monitor.py --help
-```
-
-### 7. Encerrar o monitor
-
-Pressione:
-
-```text
-CTRL + C
-```
-
-O monitor interromperá a execução do programa e encerrará o processo de monitoramento.
+Para encerrar o monitor e o processo filho com segurança, pressione `CTRL + C`.
 
 ---
 
@@ -147,13 +125,16 @@ O monitor interromperá a execução do programa e encerrará o processo de moni
 
 | Parâmetro | Função |
 |---|---|
-| `arquivo` | Define o script Python que será executado |
-| `-w`, `--watch` | Define os diretórios monitorados |
-| `-i`, `--ignore` | Define arquivos e pastas ignorados |
-| `-u`, `--unignore` | Cria exceções às regras de exclusão |
-| `--debounce` | Define o intervalo para reinicialização |
-| `-h`, `--help` | Exibe a ajuda do monitor |
+| `arquivo` | Script Python (`.py`) que será executado |
+| `-w`, `--watch` | Diretório monitorado (pode ser repetido) |
+| `-i`, `--ignore` | Ignora arquivo/pasta/padrão (sem valor, abre seleção interativa) |
+| `-u`, `--unignore` | Libera arquivo/pasta na execução (sem valor, remove regra do `.pymonignore`) |
+| `-r`, `--root` | Define manualmente o diretório raiz do projeto |
+| `--debounce` | Intervalo de espera para reinicialização em segundos |
+| `-h`, `--help` | Exibe a ajuda da CLI |
 
-**Observação:** 
-- Ao modificar o próprio `monitor.py`, é necessário encerrar e iniciar novamente o terminal para carregar a nova versão do monitor.
-- O monitor só funciona com arquivos Python (.py).
+### Testes
+
+```bash
+py -m unittest discover -s tests -v
+```
