@@ -2,6 +2,52 @@
 
 Monitor de arquivos com reinicialização automática de um script Python quando arquivos monitorados do projeto são modificados, criados, excluídos ou renomeados.
 
+### Instalação
+
+#### 1. Instalar em outro projeto (via GitHub)
+
+Com o ambiente virtual (`.venv`) do seu projeto ativado:
+
+```bash
+pip install git+https://github.com/Marcos-Beck/Pymon.git
+```
+
+Para atualizar para a versão mais recente depois:
+
+```bash
+pip install --upgrade --force-reinstall git+https://github.com/Marcos-Beck/Pymon.git
+```
+
+#### 2. Instalar globalmente para usar em qualquer projeto (recomendado)
+
+Com [`pipx`](https://pipx.pypa.io/) (isola as dependências do `pymon` sem poluir outros projetos):
+
+```bash
+pipx install git+https://github.com/Marcos-Beck/Pymon.git
+```
+
+Ou via `pip` no Python global:
+
+```bash
+pip install git+https://github.com/Marcos-Beck/Pymon.git
+```
+
+#### 3. Instalar a partir de uma cópia local (desenvolvimento)
+
+Dentro da pasta do repositório:
+
+```bash
+pip install .
+```
+
+Ou em modo editável (alterações no código passam a valer imediatamente):
+
+```bash
+pip install -e .
+```
+
+> **Windows:** se o comando `pymon` não for reconhecido após instalar no Python global, verifique se a pasta `Scripts` do Python está no `PATH` do usuário ou execute via `py -m pymon`.
+
 ### 1. Inicialização
 
 **Abrir o monitor com seleção interativa do arquivo `.py`:**

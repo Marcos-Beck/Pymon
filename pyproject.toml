@@ -8,10 +8,22 @@ version = "0.1.0"
 description = "Monitor de arquivos Python com reinicialização automática."
 readme = "Readme.md"
 requires-python = ">=3.10"
+keywords = ["python", "monitor", "reload", "watch", "cli"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Build Tools",
+]
 dependencies = [
     "watchdog",
     "colorama",
 ]
+
+[project.urls]
+Repository = "https://github.com/Marcos-Beck/Pymon"
+Issues = "https://github.com/Marcos-Beck/Pymon/issues"
 
 [project.scripts]
 pymon = "pymon.monitor:main"
