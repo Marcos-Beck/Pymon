@@ -9,3 +9,5 @@ dist/
 venv/
 env/
 .pytest_cache/
+.vscode/*
+.agent/*
